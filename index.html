@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="庫存">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="./manifest.json">
+  <title>家庭庫存管理</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text2: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56,189,248,0.12);
+      --danger: #f87171;
+      --danger-dim: rgba(248,113,113,0.12);
+      --warn: #fb923c;
+      --warn-dim: rgba(251,146,60,0.15);
+      --success: #34d399;
+      --radius: 16px;
+      --tab-h: 64px;
+      --header-h: 60px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overscroll-behavior: none;
+    }
+
+    /* ── Header ── */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+      height: var(--header-h);
+      background: rgba(15,23,42,0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px;
+    }
+    .logo { font-size: 18px; font-weight: 900; letter-spacing: -0.5px; }
+    .logo span { color: var(--accent); }
+
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      width: 40px; height: 40px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text2);
+      transition: all 0.15s;
+    }
+    .icon-btn:active { transform: scale(0.92); background: var(--surface2); }
+    .icon-btn.spinning svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Tab Bar ── */
+    .tab-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      height: var(--tab-h);
+      background: rgba(15,23,42,0.92);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+    }
+    .tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; cursor: pointer; color: var(--text2);
+      transition: color 0.15s; font-size: 11px; font-weight: 500;
+      position: relative;
+    }
+    .tab.active { color: var(--accent); }
+    .tab.active::before {
+      content: '';
+      position: absolute; top: 0; left: 20%; right: 20%;
+      height: 2px; background: var(--accent);
+      border-radius: 0 0 4px 4px;
+    }
+    .tab-badge {
+      position: absolute; top: 6px; right: calc(50% - 20px);
+      background: var(--warn); color: white;
+      font-size: 10px; font-weight: 700;
+      min-width: 18px; height: 18px;
+      border-radius: 9px; display: flex; align-items: center; justify-content: center;
+      padding: 0 4px;
+    }
+
+    /* ── Main scroll area ── */
+    main {
+      padding-top: calc(var(--header-h) + 8px);
+      padding-bottom: calc(var(--tab-h) + 16px);
+      min-height: 100dvh;
+    }
+
+    /* ── Search bar ── */
+    .search-wrap {
+      padding: 12px 16px 8px;
+      position: sticky; top: var(--header-h); z-index: 30;
+      background: var(--bg);
+    }
+    .search-row { display: flex; gap: 8px; }
+    .search-box {
+      flex: 1; position: relative;
+    }
+    .search-box svg {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: var(--text2); width: 18px; height: 18px;
+    }
+    .search-box input {
+      width: 100%; height: 44px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 0 12px 0 38px;
+      color: var(--text); font-size: 15px;
+      font-family: inherit; outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .search-box input::placeholder { color: var(--text2); }
+
+    .filter-btn {
+      height: 44px; padding: 0 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; color: var(--text2);
+      display: flex; align-items: center; gap: 6px;
+      font-size: 13px; font-family: inherit; cursor: pointer;
+      white-space: nowrap; transition: all 0.15s;
+    }
+    .filter-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+    /* tag chips */
+    .tag-scroll {
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px 4px;
+      scrollbar-width: none;
+    }
+    .tag-scroll::-webkit-scrollbar { display: none; }
+    .tag-chip {
+      flex-shrink: 0; height: 32px; padding: 0 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 100px; font-size: 12px; font-weight: 500;
+      color: var(--text2); cursor: pointer; transition: all 0.15s;
+      display: flex; align-items: center;
+    }
+    .tag-chip.active {
+      background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
+    }
+
+    /* ── Cards ── */
+    .card-list { padding: 4px 12px 0; display: flex; flex-direction: column; gap: 10px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 14px 12px;
+      transition: border-color 0.15s;
+      animation: fadeUp 0.2s ease both;
+    }
+    .card.restock { border-color: var(--warn); background: rgba(251,146,60,0.06); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-name { font-size: 17px; font-weight: 700; line-height: 1.3; }
+    .card-location {
+      font-size: 12px; color: var(--text2); margin-top: 3px;
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    .card-actions-top { display: flex; gap: 6px; flex-shrink: 0; }
+    .card-action {
+      width: 34px; height: 34px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text2); transition: all 0.15s;
+    }
+    .card-action:active { transform: scale(0.88); }
+    .card-action.restock-btn.active { background: var(--warn-dim); border-color: var(--warn); color: var(--warn); }
+    .card-action.delete-btn:active { background: var(--danger-dim); color: var(--danger); }
+
+    .card-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+
+    .tags-row { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; }
+    .tag-pill {
+      font-size: 11px; padding: 3px 9px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 100px; color: var(--text2);
+    }
+    .tag-pill.restock-pill {
+      background: var(--warn-dim); border-color: var(--warn); color: var(--warn);
+      font-weight: 700;
+    }
+
+    /* quantity stepper */
+    .qty-stepper {
+      display: flex; align-items: center; gap: 0;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; flex-shrink: 0;
+    }
+    .qty-btn {
+      width: 44px; height: 44px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text2);
+      transition: all 0.1s; background: transparent; border: none;
+      font-size: 20px;
+    }
+    .qty-btn:active { background: var(--border); color: var(--text); }
+    .qty-display {
+      min-width: 52px; text-align: center;
+      font-size: 17px; font-weight: 700;
+      line-height: 44px;
+    }
+    .qty-display.zero { color: var(--danger); }
+    .qty-unit { font-size: 12px; color: var(--text2); margin-right: 10px; }
+
+    /* ── Empty state ── */
+    .empty {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 80px 20px; gap: 12px;
+      color: var(--text2); text-align: center;
+    }
+    .empty svg { opacity: 0.3; }
+    .empty p { font-size: 15px; }
+
+    /* ── FAB ── */
+    .fab {
+      position: fixed; bottom: calc(var(--tab-h) + 16px); right: 16px; z-index: 35;
+      width: 56px; height: 56px;
+      background: var(--accent); border-radius: 18px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: 0 4px 20px rgba(56,189,248,0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .fab:active { transform: scale(0.92); box-shadow: 0 2px 10px rgba(56,189,248,0.3); }
+    .fab svg { color: #0f172a; }
+
+    /* ── Modal ── */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal-sheet {
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      width: 100%; max-width: 540px;
+      padding: 0 0 env(safe-area-inset-bottom);
+      animation: slideUp 0.25s cubic-bezier(0.34,1.1,0.64,1);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .modal-handle {
+      width: 40px; height: 4px; background: var(--border);
+      border-radius: 2px; margin: 12px auto 0;
+    }
+    .modal-title {
+      font-size: 18px; font-weight: 800;
+      padding: 16px 20px 0;
+    }
+    .modal-body { padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+
+    .field label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+    .field input, .field select {
+      width: 100%; height: 48px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 0 14px;
+      color: var(--text); font-size: 16px; font-family: inherit;
+      outline: none; transition: border-color 0.15s;
+    }
+    .field input:focus { border-color: var(--accent); }
+    .field input::placeholder { color: var(--text2); }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      height: 50px; border-radius: 14px; font-size: 16px;
+      font-weight: 700; font-family: inherit; cursor: pointer;
+      border: none; transition: all 0.15s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-ghost { background: var(--surface2); color: var(--text2); }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+
+    /* ── Toast ── */
+    .toast-wrap {
+      position: fixed; bottom: calc(var(--tab-h) + 80px); left: 50%;
+      transform: translateX(-50%); z-index: 60;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 100px; padding: 10px 18px;
+      font-size: 14px; font-weight: 500;
+      display: flex; align-items: center; gap: 8px;
+      animation: toastIn 0.2s ease;
+      white-space: nowrap;
+    }
+    .toast.success { border-color: var(--success); color: var(--success); }
+    .toast.error { border-color: var(--danger); color: var(--danger); }
+    .toast.warn { border-color: var(--warn); color: var(--warn); }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* section header */
+    .section-header {
+      font-size: 12px; font-weight: 700; color: var(--text2);
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 14px 16px 6px;
+    }
+
+    /* restock page */
+    .restock-empty {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 80px 20px; gap: 12px; color: var(--text2); text-align: center;
+    }
+    .clear-btn {
+      margin: 16px; padding: 14px;
+      background: var(--danger-dim); border: 1px solid var(--danger);
+      border-radius: 14px; color: var(--danger);
+      font-size: 15px; font-weight: 700; font-family: inherit;
+      cursor: pointer; text-align: center; width: calc(100% - 32px);
+      transition: all 0.15s;
+    }
+    .clear-btn:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">庫<span>存</span>管家</div>
+  <div class="header-actions">
+    <div class="icon-btn" id="syncBtn" onclick="syncData()">
+      <svg id="syncIcon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+    </div>
+  </div>
+</header>
+
+<main id="mainContent">
+  <!-- content injected by JS -->
+</main>
+
+<!-- FAB -->
+<div class="fab" id="fab" onclick="openModal()">
+  <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</div>
+
+<!-- Tab bar -->
+<nav class="tab-bar">
+  <div class="tab active" id="tab-all" onclick="switchTab('all')">
+    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+    全部
+  </div>
+  <div class="tab" id="tab-restock" onclick="switchTab('restock')">
+    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+    補貨清單
+    <div class="tab-badge" id="restockBadge" style="display:none">0</div>
+  </div>
+  <div class="tab" id="tab-search" onclick="switchTab('search')">
+    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    搜尋
+  </div>
+</nav>
+
+<!-- Modal -->
+<div class="modal-backdrop hidden" id="modal" onclick="handleBackdropClick(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modalTitle">新增物品</div>
+    <div class="modal-body">
+      <input type="hidden" id="itemId">
+      <div class="field">
+        <label>物品名稱 *</label>
+        <input type="text" id="itemName" placeholder="例如：衛生紙" autocomplete="off">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>數量 *</label>
+          <input type="number" id="itemQuantity" min="0" value="1">
+        </div>
+        <div class="field">
+          <label>單位 *</label>
+          <input type="text" id="itemUnit" placeholder="包、瓶、個…">
+        </div>
+      </div>
+      <div class="field">
+        <label>收納位置</label>
+        <input type="text" id="itemLocation" placeholder="例如：客廳電視櫃">
+      </div>
+      <div class="field">
+        <label>分類標籤（逗號分隔）</label>
+        <input type="text" id="itemTags" placeholder="例如：日用品, 清潔">
+      </div>
+      <div class="modal-btns">
+        <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveItem()">儲存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+  // ── State ──
+  let inventory = [];
+  let currentTab = 'all';
+  let searchTerm = '';
+  let tagFilter = '';
+  const API_URL = localStorage.getItem('inventory_api_url') || 'https://script.google.com/macros/s/AKfycbxlK-OxLD1vmh4saiTlniIjGfHt9afLIdpUpXCaBDOy6cFs06IygFP_CNM7ozKl9-B14g/exec';
+
+  // ── Init ──
+  window.onload = () => {
+    const local = localStorage.getItem('inventory_local');
+    if (local) { inventory = JSON.parse(local); render(); }
+    if (API_URL) syncData();
+    registerSW();
+  };
+
+  function registerSW() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  }
+
+  // ── Tab ──
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    document.getElementById('fab').style.display = tab === 'restock' ? 'none' : 'flex';
+    render();
+  }
+
+  // ── Render ──
+  function render() {
+    updateBadge();
+    if (currentTab === 'all') renderAll();
+    else if (currentTab === 'restock') renderRestock();
+    else renderSearch();
+  }
+
+  function allTags() {
+    const set = new Set();
+    inventory.forEach(i => {
+      if (i.tags) i.tags.split(',').forEach(t => { const s = t.trim(); if (s && s !== '需補貨') set.add(s); });
+    });
+    return Array.from(set).sort();
+  }
+
+  function renderAll() {
+    const tags = allTags();
+    const filtered = inventory.filter(i => {
+      const tagArr = i.tags ? i.tags.split(',').map(t => t.trim()) : [];
+      const matchTag = tagFilter ? tagArr.includes(tagFilter) : true;
+      return matchTag;
+    });
+
+    const html = `
+      <div class="tag-scroll">
+        <div class="tag-chip ${tagFilter === '' ? 'active' : ''}" onclick="setTag('')">全部</div>
+        ${tags.map(t => `<div class="tag-chip ${tagFilter === t ? 'active' : ''}" onclick="setTag('${esc(t)}')">${esc(t)}</div>`).join('')}
+      </div>
+      ${filtered.length === 0 ? `<div class="empty"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><p>還沒有物品，點右下角 + 新增吧！</p></div>`
+      : `<div class="card-list">${filtered.map(cardHTML).join('')}</div>`}
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+  }
+
+  function renderRestock() {
+    const list = inventory.filter(i => getTags(i).includes('需補貨'));
+    document.getElementById('fab').style.display = 'none';
+    const html = list.length === 0
+      ? `<div class="restock-empty">
+          <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.3"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+          <p style="font-size:16px;font-weight:700;color:var(--text)">補貨清單是空的</p>
+          <p>在物品卡片上點購物車圖示加入</p>
+        </div>`
+      : `<div class="section-header">待補貨 · ${list.length} 項</div>
+         <div class="card-list">${list.map(cardHTML).join('')}</div>
+         <button class="clear-btn" onclick="clearRestock()">✓ 全部標記為已補貨</button>`;
+    document.getElementById('mainContent').innerHTML = html;
+  }
+
+  function renderSearch() {
+    document.getElementById('fab').style.display = 'flex';
+    const filtered = inventory.filter(i =>
+      i.name.toLowerCase().includes(searchTerm) ||
+      (i.location && i.location.toLowerCase().includes(searchTerm))
+    );
+    const html = `
+      <div class="search-wrap" style="top:0;padding-top:12px;">
+        <div class="search-row">
+          <div class="search-box">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" placeholder="搜尋物品或位置…" value="${esc(searchTerm)}"
+              oninput="searchTerm=this.value.toLowerCase();renderSearch()" autofocus>
+          </div>
+        </div>
+      </div>
+      ${searchTerm === ''
+        ? `<div class="empty"><p>輸入關鍵字開始搜尋</p></div>`
+        : filtered.length === 0
+          ? `<div class="empty"><p>找不到「${esc(searchTerm)}」</p></div>`
+          : `<div class="section-header">找到 ${filtered.length} 項</div><div class="card-list">${filtered.map(cardHTML).join('')}</div>`
+      }
+    `;
+    document.getElementById('mainContent').innerHTML = html;
+  }
+
+  function cardHTML(item) {
+    const tags = getTags(item);
+    const isRestock = tags.includes('需補貨');
+    const otherTags = tags.filter(t => t !== '需補貨');
+    const isZero = item.quantity === 0;
+
+    return `
+      <div class="card ${isRestock ? 'restock' : ''}" id="card-${item.id}">
+        <div class="card-top">
+          <div>
+            <div class="card-name">${esc(item.name)}</div>
+            ${item.location ? `<div class="card-location">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              ${esc(item.location)}
+            </div>` : ''}
+          </div>
+          <div class="card-actions-top">
+            <div class="card-action restock-btn ${isRestock ? 'active' : ''}" onclick="toggleRestock('${item.id}')" title="${isRestock ? '取消補貨' : '標示需補貨'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="${isRestock ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+            </div>
+            <div class="card-action" onclick="editItem('${item.id}')">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </div>
+            <div class="card-action delete-btn" onclick="deleteItem('${item.id}')">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="card-bottom">
+          <div class="tags-row">
+            ${isRestock ? '<span class="tag-pill restock-pill">🛒 待補貨</span>' : ''}
+            ${otherTags.map(t => `<span class="tag-pill">${esc(t)}</span>`).join('')}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <div class="qty-stepper">
+              <button class="qty-btn" onclick="updateQty('${item.id}',-1)">−</button>
+              <div class="qty-display ${isZero ? 'zero' : ''}">${item.quantity}</div>
+              <button class="qty-btn" onclick="updateQty('${item.id}',1)">+</button>
+            </div>
+            <span class="qty-unit">${esc(item.unit)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateBadge() {
+    const count = inventory.filter(i => getTags(i).includes('需補貨')).length;
+    const badge = document.getElementById('restockBadge');
+    badge.style.display = count > 0 ? 'flex' : 'none';
+    badge.textContent = count;
+  }
+
+  // ── Actions ──
+  function setTag(t) { tagFilter = t; render(); }
+
+  function updateQty(id, delta) {
+    const item = inventory.find(i => i.id === id);
+    if (!item) return;
+    const newQ = item.quantity + delta;
+    if (newQ < 0) return;
+    item.quantity = newQ;
+    item.lastUpdated = new Date().toISOString();
+    save(); render(); debounceSync();
+  }
+
+  function toggleRestock(id) {
+    const item = inventory.find(i => i.id === id);
+    if (!item) return;
+    let tags = getTags(item);
+    if (tags.includes('需補貨')) {
+      tags = tags.filter(t => t !== '需補貨');
+    } else {
+      tags.unshift('需補貨');
+      showToast('已加入補貨清單 🛒', 'warn');
+    }
+    item.tags = tags.join(', ');
+    item.lastUpdated = new Date().toISOString();
+    save(); render(); debounceSync();
+  }
+
+  function clearRestock() {
+    inventory.forEach(i => {
+      const tags = getTags(i).filter(t => t !== '需補貨');
+      i.tags = tags.join(', ');
+      i.lastUpdated = new Date().toISOString();
+    });
+    save(); render(); debounceSync();
+    showToast('補貨清單已清空 ✓', 'success');
+  }
+
+  function editItem(id) {
+    const item = inventory.find(i => i.id === id);
+    if (!item) return;
+    document.getElementById('modalTitle').textContent = '編輯物品';
+    document.getElementById('itemId').value = item.id;
+    document.getElementById('itemName').value = item.name;
+    document.getElementById('itemQuantity').value = item.quantity;
+    document.getElementById('itemUnit').value = item.unit;
+    document.getElementById('itemLocation').value = item.location || '';
+    document.getElementById('itemTags').value = (getTags(item).filter(t => t !== '需補貨')).join(', ');
+    openModal();
+  }
+
+  function deleteItem(id) {
+    if (!confirm('確定要刪除這個物品嗎？')) return;
+    inventory = inventory.filter(i => i.id !== id);
+    save(); render(); showToast('已刪除', 'error'); syncToCloud();
+  }
+
+  function saveItem() {
+    const id = document.getElementById('itemId').value;
+    const name = document.getElementById('itemName').value.trim();
+    const quantity = parseInt(document.getElementById('itemQuantity').value) || 0;
+    const unit = document.getElementById('itemUnit').value.trim();
+    const location = document.getElementById('itemLocation').value.trim();
+    const tagsRaw = document.getElementById('itemTags').value.trim();
+    if (!name || !unit) { showToast('請填寫名稱和單位', 'error'); return; }
+    const now = new Date().toISOString();
+
+    if (id) {
+      const idx = inventory.findIndex(i => i.id === id);
+      if (idx > -1) {
+        // preserve 需補貨 tag
+        const hadRestock = getTags(inventory[idx]).includes('需補貨');
+        const newTags = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
+        if (hadRestock && !newTags.includes('需補貨')) newTags.unshift('需補貨');
+        inventory[idx] = { ...inventory[idx], name, quantity, unit, location, tags: newTags.join(', '), lastUpdated: now };
+        showToast('已更新 ✓', 'success');
+      }
+    } else {
+      inventory.unshift({ id: genId(), name, quantity, unit, location, tags: tagsRaw, lastUpdated: now });
+      showToast('已新增 ✓', 'success');
+    }
+    save(); closeModal(); render(); syncToCloud();
+  }
+
+  // ── Modal ──
+  function openModal() {
+    const m = document.getElementById('modal');
+    m.classList.remove('hidden');
+    setTimeout(() => document.getElementById('itemName').focus(), 100);
+  }
+  function closeModal() {
+    document.getElementById('modal').classList.add('hidden');
+    document.getElementById('itemId').value = '';
+    document.getElementById('modalTitle').textContent = '新增物品';
+    ['itemName','itemQuantity','itemUnit','itemLocation','itemTags'].forEach(id => {
+      const el = document.getElementById(id);
+      el.value = id === 'itemQuantity' ? '1' : '';
+    });
+  }
+  function handleBackdropClick(e) { if (e.target === e.currentTarget) closeModal(); }
+
+  // ── Sync ──
+  let syncTimer;
+  function debounceSync() { clearTimeout(syncTimer); syncTimer = setTimeout(syncToCloud, 2000); }
+
+  async function syncData() {
+    if (!API_URL) return;
+    setSyncing(true);
+    try {
+      const res = await fetch(`${API_URL}?action=read`);
+      const data = await res.json();
+      if (data.status === 'success' && data.data?.length > 0) {
+        inventory = data.data; save(); render();
+        showToast('已同步雲端資料 ✓', 'success');
+      } else if (inventory.length > 0) {
+        syncToCloud();
+      }
+    } catch { showToast('同步失敗，使用本地資料', 'error'); }
+    finally { setSyncing(false); }
+  }
+
+  async function syncToCloud() {
+    if (!API_URL) return;
+    setSyncing(true);
+    try {
+      await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'save', data: inventory }) });
+    } catch {}
+    finally { setSyncing(false); }
+  }
+
+  function setSyncing(on) {
+    document.getElementById('syncBtn').classList.toggle('spinning', on);
+  }
+
+  // ── Utils ──
+  function getTags(item) {
+    return item.tags ? item.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
+  }
+  function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+  function save() { localStorage.setItem('inventory_local', JSON.stringify(inventory)); }
+  function esc(s) { return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  // ── Toast ──
+  function showToast(msg, type = 'info') {
+    const wrap = document.getElementById('toastWrap');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = msg;
+    wrap.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; t.style.transition = '0.3s'; setTimeout(() => t.remove(), 300); }, 2500);
+  }
+</script>
+</body>
+</html>
